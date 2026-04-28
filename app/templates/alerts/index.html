@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}预警提醒 - 仓库管理系统{% endblock %}
+
+{% block page_title %}预警提醒{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-lg-12">
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">预警操作</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <form method="POST" action="{{ url_for('alerts.check_low_stock') }}">
+                            <button type="submit" class="btn btn-warning btn-block">
+                                <i class="bi bi-exclamation-triangle"></i> 检查库存预警
+                            </button>
+                        </form>
+                    </div>
+                    <div class="col-md-4">
+                        <form method="POST" action="{{ url_for('alerts.mark_all_read') }}">
+                            <button type="submit" class="btn btn-info btn-block text-white" onclick="return confirm('确定要将所有预警标记为已读吗？');">
+                                <i class="bi bi-check-all"></i> 全部标记已读
+                            </button>
+                        </form>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="alert alert-info mb-0">
+                            <strong>未读预警：</strong> {{ unread_count }} 条
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">预警列表</h6>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>类型</th>
+                        <th>标题</th>
+                        <th>消息</th>
+                        <th>状态</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alert in alerts %}
+                    <tr {% if not alert.is_read %}class="table-light"{% endif %}>
+                        <td>{{ alert.id }}</td>
+                        <td>
+                            {% if alert.type == 'low_stock' %}
+                            <span class="badge bg-warning">库存不足</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ alert.type }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ alert.title }}</td>
+                        <td>{{ alert.message }}</td>
+                        <td>
+                            {% if alert.is_read %}
+                            <span class="badge bg-secondary">已读</span>
+                            {% else %}
+                            <span class="badge bg-danger">未读</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            {% if not alert.is_read %}
+                            <form method="POST" action="{{ url_for('alerts.mark_as_read', id=alert.id) }}" style="display:inline;">
+                                <button type="submit" class="btn btn-sm btn-info">
+                                    <i class="bi bi-check-circle"></i> 标记已读
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center">暂无预警数据</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
