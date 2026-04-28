@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}库存盘点 - 仓库管理系统{% endblock %}
+
+{% block page_title %}库存盘点{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+        <h6 class="m-0 font-weight-bold text-primary">盘点单列表</h6>
+        <a href="{{ url_for('inventory.add_stock_check') }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-circle"></i> 新建盘点单
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>盘点单号</th>
+                        <th>盘点仓库</th>
+                        <th>状态</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for check in checks %}
+                    <tr>
+                        <td>{{ check.check_number }}</td>
+                        <td>{{ check.warehouse.name if check.warehouse else '-' }}</td>
+                        <td>
+                            {% if check.status == 'pending' %}
+                            <span class="badge bg-warning">待处理</span>
+                            {% elif check.status == 'processing' %}
+                            <span class="badge bg-info">处理中</span>
+                            {% elif check.status == 'completed' %}
+                            <span class="badge bg-success">已完成</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ check.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ check.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            {% if check.status == 'pending' %}
+                            <span class="text-muted">待录入明细</span>
+                            {% elif check.status == 'processing' %}
+                            <span class="text-muted">处理中</span>
+                            {% else %}
+                            <span class="text-muted">已完成</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="text-center">暂无盘点单数据</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

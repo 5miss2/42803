@@ -58,18 +58,35 @@ def locations():
 @login_required
 def add_location():
     form = LocationForm()
-    form.warehouse_id.choices = [(w.id, w.name) for w in Warehouse.query.all()]
+    
+    warehouses = Warehouse.query.all()
+    if not warehouses:
+        flash('请先添加仓库！')
+        return redirect(url_for('inventory.warehouses'))
+    
+    form.warehouse_id.choices = [(w.id, w.name) for w in warehouses]
+    
     if form.validate_on_submit():
-        location = Location(
-            code=form.code.data,
-            name=form.name.data,
-            warehouse_id=form.warehouse_id.data,
-            description=form.description.data
-        )
-        db.session.add(location)
-        db.session.commit()
-        flash('货位添加成功！')
-        return redirect(url_for('inventory.locations'))
+        try:
+            existing_location = Location.query.filter_by(code=form.code.data).first()
+            if existing_location:
+                flash(f'货位编码 {form.code.data} 已存在！')
+                return render_template('inventory/location_form.html', form=form, title='添加货位')
+            
+            location = Location(
+                code=form.code.data.strip().upper() if form.code.data else '',
+                name=form.name.data,
+                warehouse_id=form.warehouse_id.data,
+                description=form.description.data
+            )
+            db.session.add(location)
+            db.session.commit()
+            flash('货位添加成功！')
+            return redirect(url_for('inventory.locations'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'添加货位时发生错误：{str(e)}')
+    
     return render_template('inventory/location_form.html', form=form, title='添加货位')
 
 @inventory.route('/categories')
@@ -103,22 +120,44 @@ def products():
 @login_required
 def add_product():
     form = ProductForm()
-    form.category_id.choices = [(c.id, c.name) for c in Category.query.all()]
+    
+    categories = Category.query.all()
+    if not categories:
+        flash('请先添加商品分类！')
+        return redirect(url_for('inventory.categories'))
+    
+    form.category_id.choices = [(c.id, c.name) for c in categories]
+    
     if form.validate_on_submit():
-        product = Product(
-            sku=form.sku.data,
-            name=form.name.data,
-            category_id=form.category_id.data,
-            unit=form.unit.data,
-            description=form.description.data,
-            min_stock=form.min_stock.data,
-            max_stock=form.max_stock.data,
-            price=form.price.data
-        )
-        db.session.add(product)
-        db.session.commit()
-        flash('商品添加成功！')
-        return redirect(url_for('inventory.products'))
+        try:
+            existing_product = Product.query.filter_by(sku=form.sku.data).first()
+            if existing_product:
+                flash(f'SKU {form.sku.data} 已存在！')
+                return render_template('inventory/product_form.html', form=form, title='添加商品')
+            
+            if form.min_stock.data and form.max_stock.data:
+                if form.min_stock.data > form.max_stock.data:
+                    flash('最小库存不能大于最大库存！')
+                    return render_template('inventory/product_form.html', form=form, title='添加商品')
+            
+            product = Product(
+                sku=form.sku.data.strip().upper() if form.sku.data else '',
+                name=form.name.data.strip() if form.name.data else '',
+                category_id=form.category_id.data,
+                unit=form.unit.data,
+                description=form.description.data,
+                min_stock=form.min_stock.data or 0,
+                max_stock=form.max_stock.data or 0,
+                price=form.price.data or 0.0
+            )
+            db.session.add(product)
+            db.session.commit()
+            flash('商品添加成功！')
+            return redirect(url_for('inventory.products'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'添加商品时发生错误：{str(e)}')
+    
     return render_template('inventory/product_form.html', form=form, title='添加商品')
 
 @inventory.route('/suppliers')
@@ -162,22 +201,38 @@ def inbound_orders():
 @login_required
 def add_inbound_order():
     form = InboundOrderForm()
-    form.supplier_id.choices = [(s.id, s.name) for s in Supplier.query.all()]
-    form.warehouse_id.choices = [(w.id, w.name) for w in Warehouse.query.all()]
+    
+    suppliers = Supplier.query.all()
+    warehouses = Warehouse.query.all()
+    
+    if not suppliers:
+        flash('请先添加供应商！')
+        return redirect(url_for('inventory.suppliers'))
+    
+    if not warehouses:
+        flash('请先添加仓库！')
+        return redirect(url_for('inventory.warehouses'))
+    
+    form.supplier_id.choices = [(s.id, s.name) for s in suppliers]
+    form.warehouse_id.choices = [(w.id, w.name) for w in warehouses]
     
     if form.validate_on_submit():
-        order = InboundOrder(
-            order_number='IN' + datetime.now().strftime('%Y%m%d%H%M%S'),
-            supplier_id=form.supplier_id.data,
-            warehouse_id=form.warehouse_id.data,
-            status='pending',
-            created_by=current_user.id,
-            remarks=form.remarks.data
-        )
-        db.session.add(order)
-        db.session.commit()
-        flash('入库单创建成功！')
-        return redirect(url_for('inventory.inbound_orders'))
+        try:
+            order = InboundOrder(
+                order_number='IN' + datetime.now().strftime('%Y%m%d%H%M%S') + str(datetime.now().microsecond)[:3],
+                supplier_id=form.supplier_id.data,
+                warehouse_id=form.warehouse_id.data,
+                status='pending',
+                created_by=current_user.id,
+                remarks=form.remarks.data
+            )
+            db.session.add(order)
+            db.session.commit()
+            flash(f'入库单 {order.order_number} 创建成功！')
+            return redirect(url_for('inventory.inbound_orders'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'创建入库单时发生错误：{str(e)}')
     
     return render_template('inventory/inbound_form.html', form=form, title='创建入库单')
 
@@ -185,18 +240,29 @@ def add_inbound_order():
 @login_required
 def approve_inbound_order(id):
     order = InboundOrder.query.get_or_404(id)
-    if order.status == 'pending':
+    if order.status != 'pending':
+        flash('入库单状态不正确，无法审核！')
+        return redirect(url_for('inventory.inbound_orders'))
+    
+    try:
         order.status = 'approved'
         order.approved_by = current_user.id
         order.approved_at = datetime.utcnow()
         
         for item in order.items:
+            if item.quantity <= 0:
+                product = Product.query.get(item.product_id)
+                product_name = product.name if product else '未知商品'
+                flash(f'商品 {product_name} 的入库数量必须大于0')
+                db.session.rollback()
+                return redirect(url_for('inventory.inbound_orders'))
+            
             inventory = Inventory.query.filter_by(
                 product_id=item.product_id,
                 warehouse_id=order.warehouse_id,
                 location_id=item.location_id,
                 batch_number=item.batch_number
-            ).first()
+            ).with_for_update().first()
             
             if inventory:
                 inventory.quantity += item.quantity
@@ -213,8 +279,11 @@ def approve_inbound_order(id):
         
         db.session.commit()
         flash('入库单审核通过，库存已更新！')
-    else:
-        flash('入库单状态不正确，无法审核！')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'审核入库单时发生错误：{str(e)}')
+        return redirect(url_for('inventory.inbound_orders'))
     
     return redirect(url_for('inventory.inbound_orders'))
 
@@ -228,20 +297,31 @@ def outbound_orders():
 @login_required
 def add_outbound_order():
     form = OutboundOrderForm()
-    form.warehouse_id.choices = [(w.id, w.name) for w in Warehouse.query.all()]
+    
+    warehouses = Warehouse.query.all()
+    
+    if not warehouses:
+        flash('请先添加仓库！')
+        return redirect(url_for('inventory.warehouses'))
+    
+    form.warehouse_id.choices = [(w.id, w.name) for w in warehouses]
     
     if form.validate_on_submit():
-        order = OutboundOrder(
-            order_number='OUT' + datetime.now().strftime('%Y%m%d%H%M%S'),
-            warehouse_id=form.warehouse_id.data,
-            status='pending',
-            created_by=current_user.id,
-            remarks=form.remarks.data
-        )
-        db.session.add(order)
-        db.session.commit()
-        flash('出库单创建成功！')
-        return redirect(url_for('inventory.outbound_orders'))
+        try:
+            order = OutboundOrder(
+                order_number='OUT' + datetime.now().strftime('%Y%m%d%H%M%S') + str(datetime.now().microsecond)[:3],
+                warehouse_id=form.warehouse_id.data,
+                status='pending',
+                created_by=current_user.id,
+                remarks=form.remarks.data
+            )
+            db.session.add(order)
+            db.session.commit()
+            flash(f'出库单 {order.order_number} 创建成功！')
+            return redirect(url_for('inventory.outbound_orders'))
+        except Exception as e:
+            db.session.rollback()
+            flash(f'创建出库单时发生错误：{str(e)}')
     
     return render_template('inventory/outbound_form.html', form=form, title='创建出库单')
 
@@ -249,17 +329,24 @@ def add_outbound_order():
 @login_required
 def approve_outbound_order(id):
     order = OutboundOrder.query.get_or_404(id)
-    if order.status == 'pending':
+    if order.status != 'pending':
+        flash('出库单状态不正确，无法审核！')
+        return redirect(url_for('inventory.outbound_orders'))
+    
+    try:
         for item in order.items:
             inventory = Inventory.query.filter_by(
                 product_id=item.product_id,
                 warehouse_id=order.warehouse_id,
                 location_id=item.location_id,
                 batch_number=item.batch_number
-            ).first()
+            ).with_for_update().first()
             
             if not inventory or inventory.quantity < item.quantity:
-                flash('库存不足，无法审核出库单！')
+                product = Product.query.get(item.product_id)
+                product_name = product.name if product else '未知商品'
+                flash(f'商品 {product_name} 库存不足，当前库存：{inventory.quantity if inventory else 0}，需要：{item.quantity}')
+                db.session.rollback()
                 return redirect(url_for('inventory.outbound_orders'))
         
         order.status = 'approved'
@@ -274,11 +361,21 @@ def approve_outbound_order(id):
                 batch_number=item.batch_number
             ).first()
             inventory.quantity -= item.quantity
+            
+            if inventory.quantity < 0:
+                product = Product.query.get(item.product_id)
+                product_name = product.name if product else '未知商品'
+                flash(f'商品 {product_name} 库存不足，无法完成出库！')
+                db.session.rollback()
+                return redirect(url_for('inventory.outbound_orders'))
         
         db.session.commit()
         flash('出库单审核通过，库存已更新！')
-    else:
-        flash('出库单状态不正确，无法审核！')
+        
+    except Exception as e:
+        db.session.rollback()
+        flash(f'审核出库单时发生错误：{str(e)}')
+        return redirect(url_for('inventory.outbound_orders'))
     
     return redirect(url_for('inventory.outbound_orders'))
 

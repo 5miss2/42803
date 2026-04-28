@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}库存价值报表 - 仓库管理系统{% endblock %}
+
+{% block page_title %}库存价值报表{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">按仓库统计</h6>
+                <button class="btn btn-secondary btn-sm" onclick="window.print()">
+                    <i class="bi bi-printer"></i> 打印
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-striped" width="100%" cellspacing="0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>仓库名称</th>
+                                <th>库存种类</th>
+                                <th>库存价值</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% set total_value = 0 %}
+                            {% for stat in warehouse_stats %}
+                            {% set total_value = total_value + (stat.total_value or 0) %}
+                            <tr>
+                                <td>{{ stat.name }}</td>
+                                <td>{{ stat.item_count }}</td>
+                                <td>¥{{ '%.2f' % (stat.total_value or 0) }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center">暂无数据</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6 mb-4">
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">库存价值统计</h6>
+            </div>
+            <div class="card-body">
+                <div class="text-center">
+                    <h3 class="display-4 text-primary">
+                        ¥{{ '%.2f' % warehouse_stats|sum(attribute='total_value') if warehouse_stats else 0 }}
+                    </h3>
+                    <p class="text-muted">总库存价值</p>
+                </div>
+                <hr>
+                <div class="row text-center">
+                    <div class="col-6">
+                        <h4>{{ warehouse_stats|sum(attribute='item_count') if warehouse_stats else 0 }}</h4>
+                        <p class="text-muted small">库存种类</p>
+                    </div>
+                    <div class="col-6">
+                        <h4>{{ warehouse_stats|length }}</h4>
+                        <p class="text-muted small">仓库数量</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">库存分布详情</h6>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead class="table-light">
+                    <tr>
+                        <th>仓库</th>
+                        <th>库存种类</th>
+                        <th>库存价值</th>
+                        <th>占比</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% set total = warehouse_stats|sum(attribute='total_value') if warehouse_stats else 0 %}
+                    {% for stat in warehouse_stats %}
+                    <tr>
+                        <td>{{ stat.name }}</td>
+                        <td>{{ stat.item_count }}</td>
+                        <td>¥{{ '%.2f' % (stat.total_value or 0) }}</td>
+                        <td>
+                            {% if total > 0 %}
+                            {{ '%.1f' % ((stat.total_value or 0) / total * 100) }}%
+                            {% else %}
+                            0%
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="text-center">暂无数据</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
