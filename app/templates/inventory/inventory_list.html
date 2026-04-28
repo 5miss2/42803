@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}库存查询 - 仓库管理系统{% endblock %}
+
+{% block page_title %}库存查询{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+        <h6 class="m-0 font-weight-bold text-primary">库存列表</h6>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>商品</th>
+                        <th>仓库</th>
+                        <th>货位</th>
+                        <th>数量</th>
+                        <th>批次号</th>
+                        <th>有效期</th>
+                        <th>更新时间</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in inventory_items %}
+                    <tr>
+                        <td>{{ item.id }}</td>
+                        <td>{{ item.product.name if item.product else '-' }}</td>
+                        <td>{{ item.warehouse.name if item.warehouse else '-' }}</td>
+                        <td>{{ item.location.code if item.location else '-' }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.batch_number or '-' }}</td>
+                        <td>{{ item.expiry_date.strftime('%Y-%m-%d') if item.expiry_date else '-' }}</td>
+                        <td>{{ item.updated_at.strftime('%Y-%m-%d %H:%M') if item.updated_at else '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center">暂无库存数据</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
