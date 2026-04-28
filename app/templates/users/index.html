@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理 - 仓库管理系统{% endblock %}
+
+{% block page_title %}用户管理{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+        <h6 class="m-0 font-weight-bold text-primary">用户列表</h6>
+        <a href="{{ url_for('users.add_user') }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-person-plus"></i> 添加用户
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>角色</th>
+                        <th>状态</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>{{ user.id }}</td>
+                        <td>{{ user.username }}</td>
+                        <td>
+                            {% if user.role == 'admin' %}
+                            <span class="badge bg-danger">管理员</span>
+                            {% elif user.role == 'manager' %}
+                            <span class="badge bg-warning">仓库管理员</span>
+                            {% else %}
+                            <span class="badge bg-secondary">普通用户</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if user.is_active %}
+                            <span class="badge bg-success">启用</span>
+                            {% else %}
+                            <span class="badge bg-danger">禁用</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            {% if user.id != current_user.id %}
+                            <a href="{{ url_for('users.edit_user', id=user.id) }}" class="btn btn-sm btn-info">
+                                <i class="bi bi-pencil"></i> 编辑
+                            </a>
+                            <a href="{{ url_for('users.reset_password', id=user.id) }}" class="btn btn-sm btn-warning">
+                                <i class="bi bi-key"></i> 重置密码
+                            </a>
+                            <form method="POST" action="{{ url_for('users.delete_user', id=user.id) }}" style="display:inline;" onsubmit="return confirm('确定要删除用户 {{ user.username }} 吗？');">
+                                <button type="submit" class="btn btn-sm btn-danger">
+                                    <i class="bi bi-trash"></i> 删除
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted">当前登录用户</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center">暂无用户数据</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">角色说明</h6>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <h5><span class="badge bg-danger">管理员</span></h5>
+                        <p class="small text-muted">拥有所有权限，包括用户管理、系统配置等</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <h5><span class="badge bg-warning">仓库管理员</span></h5>
+                        <p class="small text-muted">可以管理库存、入库、出库、盘点等操作</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <h5><span class="badge bg-secondary">普通用户</span></h5>
+                        <p class="small text-muted">只能查看数据，不能进行关键操作</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

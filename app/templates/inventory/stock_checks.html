@@ -42,13 +42,9 @@
                         </td>
                         <td>{{ check.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
                         <td>
-                            {% if check.status == 'pending' %}
-                            <span class="text-muted">待录入明细</span>
-                            {% elif check.status == 'processing' %}
-                            <span class="text-muted">处理中</span>
-                            {% else %}
-                            <span class="text-muted">已完成</span>
-                            {% endif %}
+                            <a href="{{ url_for('inventory.stock_check_detail', id=check.id) }}" class="btn btn-sm btn-info">
+                                <i class="bi bi-eye"></i> 详情
+                            </a>
                         </td>
                     </tr>
                     {% else %}

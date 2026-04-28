@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}{{ check.check_number }} - 库存盘点详情{% endblock %}
+
+{% block page_title %}库存盘点详情 - {{ check.check_number }}{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">盘点单信息</h6>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <strong>盘点单号：</strong> {{ check.check_number }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>仓库：</strong> {{ check.warehouse.name if check.warehouse else '-' }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>状态：</strong>
+                        {% if check.status == 'pending' %}
+                        <span class="badge bg-warning">待处理</span>
+                        {% elif check.status == 'processing' %}
+                        <span class="badge bg-info">处理中</span>
+                        {% elif check.status == 'completed' %}
+                        <span class="badge bg-success">已完成</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ check.status }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <strong>创建时间：</strong> {{ check.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>完成时间：</strong> {{ check.approved_at.strftime('%Y-%m-%d %H:%M') if check.approved_at else '-' }}
+                    </div>
+                </div>
+                {% if check.remarks %}
+                <div class="mb-3">
+                    <strong>备注：</strong> {{ check.remarks }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">操作</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('inventory.stock_checks') }}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> 返回列表
+                    </a>
+                    {% if check.status == 'processing' %}
+                    <form method="POST" action="{{ url_for('inventory.complete_stock_check', id=check.id) }}" onsubmit="return confirm('确定要完成此盘点单吗？完成后将不能再修改盘点数据。');">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-check-circle"></i> 完成盘点
+                        </button>
+                    </form>
+                    {% endif %}
+                    {% if check.status == 'completed' %}
+                    <form method="POST" action="{{ url_for('inventory.adjust_stock_from_check', id=check.id) }}" onsubmit="return confirm('确定要根据盘点结果调整库存吗？这将更新系统库存数量。');">
+                        <button type="submit" class="btn btn-warning w-100">
+                            <i class="bi bi-arrow-repeat"></i> 调整库存
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if check.status == 'processing' %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">盘点说明</h6>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> 请在下方表格中录入实际盘点数量，系统会自动计算差异。完成所有盘点后点击"完成盘点"按钮。
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card shadow">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">盘点明细 ({{ items|length }} 项)</h6>
+    </div>
+    <div class="card-body">
+        {% if items %}
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>商品</th>
+                        <th>货位</th>
+                        <th>批次号</th>
+                        <th>系统数量</th>
+                        <th>实际数量</th>
+                        <th>差异</th>
+                        {% if check.status == 'processing' %}
+                        <th>操作</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr class="{% if item.difference != 0 %}table-warning{% endif %}">
+                        <td>{{ item.product.name if item.product else '-' }}</td>
+                        <td>{{ item.location.code if item.location else '-' }}</td>
+                        <td>{{ item.batch_number or '-' }}</td>
+                        <td>{{ item.system_quantity }}</td>
+                        <td>{{ item.actual_quantity }}</td>
+                        <td>
+                            {% if item.difference > 0 %}
+                            <span class="text-success">+{{ item.difference }}</span>
+                            {% elif item.difference < 0 %}
+                            <span class="text-danger">{{ item.difference }}</span>
+                            {% else %}
+                            <span class="text-secondary">{{ item.difference }}</span>
+                            {% endif %}
+                        </td>
+                        {% if check.status == 'processing' %}
+                        <td>
+                            <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#editModal{{ item.id }}">
+                                <i class="bi bi-pencil"></i> 编辑
+                            </button>
+                            
+                            <div class="modal fade" id="editModal{{ item.id }}" tabindex="-1" aria-labelledby="editModalLabel{{ item.id }}" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <form method="POST" action="{{ url_for('inventory.update_stock_check_item', item_id=item.id) }}">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title" id="editModalLabel{{ item.id }}">编辑盘点数据</h5>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <div class="mb-3">
+                                                    <label class="form-label">商品：</label>
+                                                    <p class="form-control-plaintext">{{ item.product.name if item.product else '-' }}</p>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label class="form-label">系统数量：</label>
+                                                    <p class="form-control-plaintext">{{ item.system_quantity }}</p>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="actual_quantity{{ item.id }}" class="form-label">实际数量 <span class="text-danger">*</span></label>
+                                                    <input type="number" class="form-control" id="actual_quantity{{ item.id }}" name="actual_quantity" value="{{ item.actual_quantity }}" min="0" required>
+                                                </div>
+                                                <div class="mb-3">
+                                                    <label for="remarks{{ item.id }}" class="form-label">备注</label>
+                                                    <textarea class="form-control" id="remarks{{ item.id }}" name="remarks" rows="2">{{ item.remarks or '' }}</textarea>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                <button type="submit" class="btn btn-primary">保存</button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        {% set has_difference = items|selectattr('difference', '!=', 0)|list %}
+        {% if has_difference %}
+        <div class="alert alert-warning mt-3">
+            <i class="bi bi-exclamation-triangle"></i> <strong>注意：</strong>以下商品存在盘点差异：
+            <ul class="mb-0 mt-2">
+                {% for item in has_difference %}
+                <li>
+                    {{ item.product.name if item.product else '-' }}: 
+                    系统数量 {{ item.system_quantity }}, 
+                    实际数量 {{ item.actual_quantity }}, 
+                    差异 {% if item.difference > 0 %}+{% endif %}{{ item.difference }}
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+        
+        {% else %}
+        <div class="text-center py-5">
+            <p class="text-muted mb-0">暂无盘点明细</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

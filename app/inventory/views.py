@@ -8,9 +8,11 @@ from app.models import (
 )
 from app.inventory.forms import (
     WarehouseForm, LocationForm, CategoryForm, ProductForm, 
-    SupplierForm, InboundOrderForm, OutboundOrderForm, StockCheckForm
+    SupplierForm, InboundOrderForm, OutboundOrderForm, StockCheckForm,
+    InboundItemForm, OutboundItemForm, StockCheckItemForm
 )
 from datetime import datetime
+from app.utils import admin_required
 
 @inventory.route('/warehouses')
 @login_required
@@ -393,7 +395,7 @@ def add_stock_check():
     
     if form.validate_on_submit():
         check = StockCheck(
-            check_number='SC' + datetime.now().strftime('%Y%m%d%H%M%S'),
+            check_number='SC' + datetime.now().strftime('%Y%m%d%H%M%S') + str(datetime.now().microsecond)[:3],
             warehouse_id=form.warehouse_id.data,
             status='pending',
             created_by=current_user.id,
@@ -405,3 +407,282 @@ def add_stock_check():
         return redirect(url_for('inventory.stock_checks'))
     
     return render_template('inventory/stock_check_form.html', form=form, title='创建库存盘点单')
+
+@inventory.route('/inbound/<int:id>')
+@login_required
+def inbound_order_detail(id):
+    order = InboundOrder.query.get_or_404(id)
+    items = InboundItem.query.filter_by(inbound_order_id=id).all()
+    
+    form = InboundItemForm()
+    products = Product.query.filter_by(is_active=True).all()
+    locations = Location.query.filter_by(warehouse_id=order.warehouse_id, is_active=True).all()
+    
+    form.product_id.choices = [(p.id, f'{p.sku} - {p.name}') for p in products]
+    form.location_id.choices = [(l.id, f'{l.code} - {l.name or ""}') for l in locations]
+    
+    return render_template('inventory/inbound_detail.html', order=order, items=items, form=form, title='入库单详情')
+
+@inventory.route('/inbound/<int:order_id>/add-item', methods=['POST'])
+@login_required
+def add_inbound_item(order_id):
+    order = InboundOrder.query.get_or_404(order_id)
+    
+    if order.status != 'pending':
+        flash('只能向待审核的入库单添加明细项！')
+        return redirect(url_for('inventory.inbound_order_detail', id=order_id))
+    
+    form = InboundItemForm()
+    products = Product.query.filter_by(is_active=True).all()
+    locations = Location.query.filter_by(warehouse_id=order.warehouse_id, is_active=True).all()
+    
+    form.product_id.choices = [(p.id, f'{p.sku} - {p.name}') for p in products]
+    form.location_id.choices = [(l.id, f'{l.code} - {l.name or ""}') for l in locations]
+    
+    if form.validate_on_submit():
+        try:
+            item = InboundItem(
+                inbound_order_id=order_id,
+                product_id=form.product_id.data,
+                location_id=form.location_id.data,
+                quantity=form.quantity.data,
+                batch_number=form.batch_number.data,
+                expiry_date=form.expiry_date.data,
+                unit_price=form.unit_price.data
+            )
+            db.session.add(item)
+            
+            order.total_quantity += form.quantity.data
+            db.session.commit()
+            flash('明细项添加成功！')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'添加明细项时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.inbound_order_detail', id=order_id))
+
+@inventory.route('/inbound/item/<int:item_id>/delete', methods=['POST'])
+@login_required
+def delete_inbound_item(item_id):
+    item = InboundItem.query.get_or_404(item_id)
+    order = InboundOrder.query.get_or_404(item.inbound_order_id)
+    
+    if order.status != 'pending':
+        flash('只能删除待审核入库单的明细项！')
+        return redirect(url_for('inventory.inbound_order_detail', id=order.id))
+    
+    try:
+        order.total_quantity -= item.quantity
+        db.session.delete(item)
+        db.session.commit()
+        flash('明细项删除成功！')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'删除明细项时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.inbound_order_detail', id=order.id))
+
+@inventory.route('/outbound/<int:id>')
+@login_required
+def outbound_order_detail(id):
+    order = OutboundOrder.query.get_or_404(id)
+    items = OutboundItem.query.filter_by(outbound_order_id=id).all()
+    
+    form = OutboundItemForm()
+    products = Product.query.filter_by(is_active=True).all()
+    locations = Location.query.filter_by(warehouse_id=order.warehouse_id, is_active=True).all()
+    
+    form.product_id.choices = [(p.id, f'{p.sku} - {p.name}') for p in products]
+    form.location_id.choices = [(l.id, f'{l.code} - {l.name or ""}') for l in locations]
+    
+    return render_template('inventory/outbound_detail.html', order=order, items=items, form=form, title='出库单详情')
+
+@inventory.route('/outbound/<int:order_id>/add-item', methods=['POST'])
+@login_required
+def add_outbound_item(order_id):
+    order = OutboundOrder.query.get_or_404(order_id)
+    
+    if order.status != 'pending':
+        flash('只能向待审核的出库单添加明细项！')
+        return redirect(url_for('inventory.outbound_order_detail', id=order_id))
+    
+    form = OutboundItemForm()
+    products = Product.query.filter_by(is_active=True).all()
+    locations = Location.query.filter_by(warehouse_id=order.warehouse_id, is_active=True).all()
+    
+    form.product_id.choices = [(p.id, f'{p.sku} - {p.name}') for p in products]
+    form.location_id.choices = [(l.id, f'{l.code} - {l.name or ""}') for l in locations]
+    
+    if form.validate_on_submit():
+        try:
+            inventory = Inventory.query.filter_by(
+                product_id=form.product_id.data,
+                warehouse_id=order.warehouse_id,
+                location_id=form.location_id.data
+            ).first()
+            
+            if not inventory or inventory.quantity < form.quantity.data:
+                flash(f'库存不足！当前库存：{inventory.quantity if inventory else 0}，需要：{form.quantity.data}')
+                return redirect(url_for('inventory.outbound_order_detail', id=order_id))
+            
+            item = OutboundItem(
+                outbound_order_id=order_id,
+                product_id=form.product_id.data,
+                location_id=form.location_id.data,
+                quantity=form.quantity.data,
+                batch_number=form.batch_number.data,
+                unit_price=form.unit_price.data
+            )
+            db.session.add(item)
+            
+            order.total_quantity += form.quantity.data
+            db.session.commit()
+            flash('明细项添加成功！')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'添加明细项时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.outbound_order_detail', id=order_id))
+
+@inventory.route('/outbound/item/<int:item_id>/delete', methods=['POST'])
+@login_required
+def delete_outbound_item(item_id):
+    item = OutboundItem.query.get_or_404(item_id)
+    order = OutboundOrder.query.get_or_404(item.outbound_order_id)
+    
+    if order.status != 'pending':
+        flash('只能删除待审核出库单的明细项！')
+        return redirect(url_for('inventory.outbound_order_detail', id=order.id))
+    
+    try:
+        order.total_quantity -= item.quantity
+        db.session.delete(item)
+        db.session.commit()
+        flash('明细项删除成功！')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'删除明细项时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.outbound_order_detail', id=order.id))
+
+@inventory.route('/stock-check/<int:id>')
+@login_required
+def stock_check_detail(id):
+    check = StockCheck.query.get_or_404(id)
+    
+    if check.status == 'pending':
+        inventory_items = db.session.query(
+            Inventory, Product, Location
+        ).join(Product).join(Location).filter(
+            Inventory.warehouse_id == check.warehouse_id
+        ).all()
+        
+        existing_items = {item.product_id: item for item in check.items}
+        
+        for inventory, product, location in inventory_items:
+            if product.id not in existing_items:
+                check_item = StockCheckItem(
+                    stock_check_id=check.id,
+                    product_id=product.id,
+                    location_id=location.id,
+                    system_quantity=inventory.quantity,
+                    actual_quantity=inventory.quantity,
+                    difference=0,
+                    batch_number=inventory.batch_number
+                )
+                db.session.add(check_item)
+        
+        check.status = 'processing'
+        db.session.commit()
+    
+    items = StockCheckItem.query.filter_by(stock_check_id=id).all()
+    
+    return render_template('inventory/stock_check_detail.html', check=check, items=items, title='库存盘点详情')
+
+@inventory.route('/stock-check/item/<int:item_id>/update', methods=['POST'])
+@login_required
+def update_stock_check_item(item_id):
+    item = StockCheckItem.query.get_or_404(item_id)
+    check = StockCheck.query.get_or_404(item.stock_check_id)
+    
+    if check.status != 'processing':
+        flash('只能编辑处理中的盘点单！')
+        return redirect(url_for('inventory.stock_check_detail', id=check.id))
+    
+    try:
+        actual_quantity = int(request.form.get('actual_quantity', 0))
+        item.actual_quantity = actual_quantity
+        item.difference = actual_quantity - item.system_quantity
+        item.remarks = request.form.get('remarks', '')
+        db.session.commit()
+        flash('盘点数据更新成功！')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'更新盘点数据时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.stock_check_detail', id=check.id))
+
+@inventory.route('/stock-check/<int:id>/complete', methods=['POST'])
+@login_required
+@admin_required
+def complete_stock_check(id):
+    check = StockCheck.query.get_or_404(id)
+    
+    if check.status != 'processing':
+        flash('只能完成处理中的盘点单！')
+        return redirect(url_for('inventory.stock_check_detail', id=check.id))
+    
+    try:
+        check.status = 'completed'
+        check.approved_by = current_user.id
+        check.approved_at = datetime.utcnow()
+        db.session.commit()
+        flash('库存盘点完成！')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'完成盘点时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.stock_check_detail', id=check.id))
+
+@inventory.route('/stock-check/<int:id>/adjust', methods=['POST'])
+@login_required
+@admin_required
+def adjust_stock_from_check(id):
+    check = StockCheck.query.get_or_404(id)
+    
+    if check.status != 'completed':
+        flash('只能根据已完成的盘点单调整库存！')
+        return redirect(url_for('inventory.stock_check_detail', id=check.id))
+    
+    try:
+        items = StockCheckItem.query.filter_by(stock_check_id=id).all()
+        
+        for item in items:
+            if item.difference != 0:
+                inventory = Inventory.query.filter_by(
+                    product_id=item.product_id,
+                    warehouse_id=check.warehouse_id,
+                    location_id=item.location_id,
+                    batch_number=item.batch_number
+                ).with_for_update().first()
+                
+                if inventory:
+                    inventory.quantity = item.actual_quantity
+                else:
+                    if item.actual_quantity > 0:
+                        new_inventory = Inventory(
+                            product_id=item.product_id,
+                            warehouse_id=check.warehouse_id,
+                            location_id=item.location_id,
+                            quantity=item.actual_quantity,
+                            batch_number=item.batch_number
+                        )
+                        db.session.add(new_inventory)
+        
+        db.session.commit()
+        flash('库存调整成功！')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'库存调整时发生错误：{str(e)}')
+    
+    return redirect(url_for('inventory.stock_check_detail', id=check.id))

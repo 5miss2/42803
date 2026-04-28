@@ -1,6 +1,7 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, TextAreaField, IntegerField, FloatField, BooleanField, SubmitField, SelectField
+from wtforms import StringField, TextAreaField, IntegerField, FloatField, BooleanField, SubmitField, SelectField, DateField
 from wtforms.validators import DataRequired, Length, Optional, NumberRange
+from datetime import date
 
 class WarehouseForm(FlaskForm):
     name = StringField('仓库名称', validators=[DataRequired(), Length(1, 100)])
@@ -46,12 +47,34 @@ class InboundOrderForm(FlaskForm):
     remarks = TextAreaField('备注', validators=[Optional()])
     submit = SubmitField('提交')
 
+class InboundItemForm(FlaskForm):
+    product_id = SelectField('商品', validators=[DataRequired()], coerce=int)
+    location_id = SelectField('货位', validators=[DataRequired()], coerce=int)
+    quantity = IntegerField('数量', validators=[DataRequired(), NumberRange(min=1)])
+    batch_number = StringField('批次号', validators=[Optional(), Length(1, 100)])
+    expiry_date = DateField('有效期', validators=[Optional()])
+    unit_price = FloatField('单价', validators=[Optional(), NumberRange(min=0)], default=0.0)
+    submit = SubmitField('添加')
+
 class OutboundOrderForm(FlaskForm):
     warehouse_id = SelectField('出库仓库', validators=[DataRequired()], coerce=int)
     remarks = TextAreaField('备注', validators=[Optional()])
     submit = SubmitField('提交')
 
+class OutboundItemForm(FlaskForm):
+    product_id = SelectField('商品', validators=[DataRequired()], coerce=int)
+    location_id = SelectField('货位', validators=[DataRequired()], coerce=int)
+    quantity = IntegerField('数量', validators=[DataRequired(), NumberRange(min=1)])
+    batch_number = StringField('批次号', validators=[Optional(), Length(1, 100)])
+    unit_price = FloatField('单价', validators=[Optional(), NumberRange(min=0)], default=0.0)
+    submit = SubmitField('添加')
+
 class StockCheckForm(FlaskForm):
     warehouse_id = SelectField('盘点仓库', validators=[DataRequired()], coerce=int)
     remarks = TextAreaField('备注', validators=[Optional()])
     submit = SubmitField('提交')
+
+class StockCheckItemForm(FlaskForm):
+    actual_quantity = IntegerField('实际数量', validators=[DataRequired(), NumberRange(min=0)])
+    remarks = TextAreaField('备注', validators=[Optional()])
+    submit = SubmitField('保存')

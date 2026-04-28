@@ -42,6 +42,9 @@
                         </td>
                         <td>{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
                         <td>
+                            <a href="{{ url_for('inventory.inbound_order_detail', id=order.id) }}" class="btn btn-sm btn-info">
+                                <i class="bi bi-eye"></i> 详情
+                            </a>
                             {% if order.status == 'pending' %}
                             <form method="POST" action="{{ url_for('inventory.approve_inbound_order', id=order.id) }}" style="display:inline;">
                                 <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('确定要审核通过此入库单吗？');">
