@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘 - 仓库管理系统{% endblock %}
+
+{% block page_title %}仪表盘{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-primary h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">仓库数量</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ warehouse_count }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-building fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-success h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">商品种类</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ product_count }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-tag fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-warning h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">库存不足</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ low_stock_count }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-exclamation-triangle fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6 mb-4">
+        <div class="card card-stat card-stat-danger h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-danger text-uppercase mb-1">未读预警</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">{{ unread_alerts }}</div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-bell fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-xl-6 mb-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">待处理单据</h6>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <div class="card bg-light border-0">
+                            <div class="card-body">
+                                <div class="h4 mb-0 font-weight-bold text-warning">{{ pending_inbound }}</div>
+                                <div class="small text-gray-500">待审核入库单</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="card bg-light border-0">
+                            <div class="card-body">
+                                <div class="h4 mb-0 font-weight-bold text-warning">{{ pending_outbound }}</div>
+                                <div class="small text-gray-500">待审核出库单</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">快速操作</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('inventory.add_inbound_order') }}" class="btn btn-primary">
+                        <i class="bi bi-box-arrow-in-down"></i> 新建入库单
+                    </a>
+                    <a href="{{ url_for('inventory.add_outbound_order') }}" class="btn btn-success">
+                        <i class="bi bi-box-arrow-out-up"></i> 新建出库单
+                    </a>
+                    <a href="{{ url_for('inventory.add_stock_check') }}" class="btn btn-info text-white">
+                        <i class="bi bi-clipboard-check"></i> 新建盘点单
+                    </a>
+                    <a href="{{ url_for('purchasing.add_request') }}" class="btn btn-warning">
+                        <i class="bi bi-cart-plus"></i> 新建采购申请
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-6 mb-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">最近入库单</h6>
+                <a href="{{ url_for('inventory.inbound_orders') }}" class="btn btn-sm btn-primary">查看全部</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>单号</th>
+                                <th>状态</th>
+                                <th>创建时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in recent_inbounds %}
+                            <tr>
+                                <td>{{ order.order_number }}</td>
+                                <td>
+                                    {% if order.status == 'pending' %}
+                                    <span class="badge bg-warning badge-status">待审核</span>
+                                    {% elif order.status == 'approved' %}
+                                    <span class="badge bg-success badge-status">已审核</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary badge-status">{{ order.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center">暂无数据</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow">
+            <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+                <h6 class="m-0 font-weight-bold text-primary">最近出库单</h6>
+                <a href="{{ url_for('inventory.outbound_orders') }}" class="btn btn-sm btn-primary">查看全部</a>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>单号</th>
+                                <th>状态</th>
+                                <th>创建时间</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in recent_outbounds %}
+                            <tr>
+                                <td>{{ order.order_number }}</td>
+                                <td>
+                                    {% if order.status == 'pending' %}
+                                    <span class="badge bg-warning badge-status">待审核</span>
+                                    {% elif order.status == 'approved' %}
+                                    <span class="badge bg-success badge-status">已审核</span>
+                                    {% else %}
+                                    <span class="badge bg-secondary badge-status">{{ order.status }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="3" class="text-center">暂无数据</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

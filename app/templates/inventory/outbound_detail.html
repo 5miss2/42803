@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+
+{% block title %}{{ order.order_number }} - 出库单详情{% endblock %}
+
+{% block page_title %}出库单详情 - {{ order.order_number }}{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-lg-8">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">出库单信息</h6>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <strong>出库单号：</strong> {{ order.order_number }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>仓库：</strong> {{ order.warehouse.name if order.warehouse else '-' }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>状态：</strong>
+                        {% if order.status == 'pending' %}
+                        <span class="badge bg-warning">待审核</span>
+                        {% elif order.status == 'approved' %}
+                        <span class="badge bg-success">已审核</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ order.status }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <strong>总数量：</strong> {{ order.total_quantity }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>创建时间：</strong> {{ order.created_at.strftime('%Y-%m-%d %H:%M') }}
+                    </div>
+                    <div class="col-md-4">
+                        <strong>审核时间：</strong> {{ order.approved_at.strftime('%Y-%m-%d %H:%M') if order.approved_at else '-' }}
+                    </div>
+                </div>
+                {% if order.remarks %}
+                <div class="mb-3">
+                    <strong>备注：</strong> {{ order.remarks }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card shadow">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">操作</h6>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('inventory.outbound_orders') }}" class="btn btn-secondary">
+                        <i class="bi bi-arrow-left"></i> 返回列表
+                    </a>
+                    {% if order.status == 'pending' and items %}
+                    <form method="POST" action="{{ url_for('inventory.approve_outbound_order', id=order.id) }}" onsubmit="return confirm('确定要审核通过此出库单吗？审核后库存将自动扣减。');">
+                        <button type="submit" class="btn btn-success w-100">
+                            <i class="bi bi-check-circle"></i> 审核通过
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if order.status == 'pending' %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">添加明细项</h6>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle"></i> 提示：添加出库明细项时会检查库存是否充足。
+        </div>
+        <form method="POST" action="{{ url_for('inventory.add_outbound_item', order_id=order.id) }}">
+            {{ form.hidden_tag() }}
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label for="product_id" class="form-label">商品 <span class="text-danger">*</span></label>
+                    {{ form.product_id(class="form-select", id="product_id") }}
+                </div>
+                <div class="col-md-3 mb-3">
+                    <label for="location_id" class="form-label">货位 <span class="text-danger">*</span></label>
+                    {{ form.location_id(class="form-select", id="location_id") }}
+                </div>
+                <div class="col-md-2 mb-3">
+                    <label for="quantity" class="form-label">数量 <span class="text-danger">*</span></label>
+                    {{ form.quantity(class="form-control", id="quantity", placeholder="数量", type="number", min="1") }}
+                </div>
+                <div class="col-md-2 mb-3">
+                    <label for="batch_number" class="form-label">批次号</label>
+                    {{ form.batch_number(class="form-control", id="batch_number", placeholder="批次号") }}
+                </div>
+                <div class="col-md-2 mb-3">
+                    <label for="unit_price" class="form-label">单价</label>
+                    {{ form.unit_price(class="form-control", id="unit_price", placeholder="单价", type="number", step="0.01", min="0") }}
+                </div>
+            </div>
+            <div class="d-flex justify-content-end">
+                {{ form.submit(class="btn btn-primary") }}
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<div class="card shadow">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">明细项列表 ({{ items|length }} 项)</h6>
+    </div>
+    <div class="card-body">
+        {% if items %}
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>商品</th>
+                        <th>货位</th>
+                        <th>数量</th>
+                        <th>批次号</th>
+                        <th>单价</th>
+                        {% if order.status == 'pending' %}
+                        <th>操作</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>{{ item.product.name if item.product else '-' }}</td>
+                        <td>{{ item.location.code if item.location else '-' }}</td>
+                        <td>{{ item.quantity }}</td>
+                        <td>{{ item.batch_number or '-' }}</td>
+                        <td>¥{{ '%.2f' % item.unit_price if item.unit_price else '-' }}</td>
+                        {% if order.status == 'pending' %}
+                        <td>
+                            <form method="POST" action="{{ url_for('inventory.delete_outbound_item', item_id=item.id) }}" style="display:inline;" onsubmit="return confirm('确定要删除此明细项吗？');">
+                                <button type="submit" class="btn btn-sm btn-danger">
+                                    <i class="bi bi-trash"></i> 删除
+                                </button>
+                            </form>
+                        </td>
+                        {% endif %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="2" class="text-end">合计：</th>
+                        <th>{{ order.total_quantity }}</th>
+                        <th colspan="3"></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5">
+            <p class="text-muted mb-0">暂无明细项</p>
+            {% if order.status == 'pending' %}
+            <p class="text-muted small">请使用上方表单添加明细项</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

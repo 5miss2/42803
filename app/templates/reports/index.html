@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}报表统计 - 仓库管理系统{% endblock %}
+
+{% block page_title %}报表统计{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">库存报表</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">查看当前库存</div>
+                        <div class="mt-2">
+                            <a href="{{ url_for('reports.inventory_report') }}" class="btn btn-primary btn-sm">
+                                查看详情
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-box-seam fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">入库报表</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">查看入库记录</div>
+                        <div class="mt-2">
+                            <a href="{{ url_for('reports.inbound_report') }}" class="btn btn-success btn-sm">
+                                查看详情
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-box-arrow-in-down fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">出库报表</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">查看出库记录</div>
+                        <div class="mt-2">
+                            <a href="{{ url_for('reports.outbound_report') }}" class="btn btn-info btn-sm text-white">
+                                查看详情
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-box-arrow-out-up fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4 col-md-6 mb-4">
+        <div class="card shadow h-100 py-2">
+            <div class="card-body">
+                <div class="row no-gutters align-items-center">
+                    <div class="col mr-2">
+                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">库存价值报表</div>
+                        <div class="h5 mb-0 font-weight-bold text-gray-800">查看库存价值</div>
+                        <div class="mt-2">
+                            <a href="{{ url_for('reports.stock_value_report') }}" class="btn btn-warning btn-sm">
+                                查看详情
+                            </a>
+                        </div>
+                    </div>
+                    <div class="col-auto">
+                        <i class="bi bi-currency-dollar fa-2x text-gray-300"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

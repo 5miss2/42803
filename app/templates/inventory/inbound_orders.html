@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}入库管理 - 仓库管理系统{% endblock %}
+
+{% block page_title %}入库管理{% endblock %}
+
+{% block content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3 d-flex flex-row align-items-center justify-content-between">
+        <h6 class="m-0 font-weight-bold text-primary">入库单列表</h6>
+        <a href="{{ url_for('inventory.add_inbound_order') }}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-circle"></i> 新建入库单
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th>单号</th>
+                        <th>供应商</th>
+                        <th>仓库</th>
+                        <th>状态</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                    <tr>
+                        <td>{{ order.order_number }}</td>
+                        <td>{{ order.supplier.name if order.supplier else '-' }}</td>
+                        <td>{{ order.warehouse.name if order.warehouse else '-' }}</td>
+                        <td>
+                            {% if order.status == 'pending' %}
+                            <span class="badge bg-warning">待审核</span>
+                            {% elif order.status == 'approved' %}
+                            <span class="badge bg-success">已审核</span>
+                            {% else %}
+                            <span class="badge bg-secondary">{{ order.status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ order.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            <a href="{{ url_for('inventory.inbound_order_detail', id=order.id) }}" class="btn btn-sm btn-info">
+                                <i class="bi bi-eye"></i> 详情
+                            </a>
+                            {% if order.status == 'pending' %}
+                            <form method="POST" action="{{ url_for('inventory.approve_inbound_order', id=order.id) }}" style="display:inline;">
+                                <button type="submit" class="btn btn-sm btn-success" onclick="return confirm('确定要审核通过此入库单吗？');">
+                                    <i class="bi bi-check-circle"></i> 审核
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center">暂无入库单数据</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
